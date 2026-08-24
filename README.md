@@ -137,10 +137,33 @@ npm run build
 
 ## Connecting it
 
+> **Point at your `.env` with an absolute path.** An MCP host launches the
+> server from _its own_ working directory, not the project's, so a bare `.env`
+> is not found and startup fails with `SP_NEXTCLOUD_URL: Required`. Either set
+> `SP_ENV_FILE`, or put the credentials in the host config directly. Both work;
+> pick where you want the secret to live.
+
 <details open>
 <summary><b>OpenClaw</b></summary>
 
-Add to your MCP server configuration:
+**Keeping credentials in `.env`** — one file, your own permissions
+(`chmod 600 .env`), nothing duplicated:
+
+```json
+{
+  "mcpServers": {
+    "superproductivity": {
+      "command": "node",
+      "args": ["/absolute/path/to/superproductivity-mcp/dist/main.js"],
+      "env": {
+        "SP_ENV_FILE": "/absolute/path/to/superproductivity-mcp/.env"
+      }
+    }
+  }
+}
+```
+
+**Or self-contained**, with no external file to depend on:
 
 ```json
 {
@@ -159,10 +182,6 @@ Add to your MCP server configuration:
 }
 ```
 
-You can leave `env` out entirely and let it read the `.env` file instead — set
-`SP_ENV_FILE` to an absolute path if the working directory won't be the project
-root.
-
 </details>
 
 <details>
@@ -178,7 +197,9 @@ Same shape, in `claude_desktop_config.json`
 <summary><b>Claude Code</b></summary>
 
 ```bash
-claude mcp add superproductivity -- node /absolute/path/to/dist/main.js
+claude mcp add superproductivity \
+  --env SP_ENV_FILE=/absolute/path/to/superproductivity-mcp/.env \
+  -- node /absolute/path/to/superproductivity-mcp/dist/main.js
 ```
 
 </details>
@@ -187,9 +208,19 @@ claude mcp add superproductivity -- node /absolute/path/to/dist/main.js
 <summary><b>Any other MCP host</b></summary>
 
 It is a standard stdio MCP server. Run `node dist/main.js`; it speaks JSON-RPC
-on stdout and logs to stderr only.
+on stdout and logs to stderr only. Configuration comes from the process
+environment, or from the file `SP_ENV_FILE` points at.
 
 </details>
+
+### Installing it on a second machine
+
+Nothing to coordinate: clone, `npm install`, fill in `.env`, `npm run build`.
+
+Each installation derives its **own client id** from the machine and the sync
+target, and that is the point — two machines sharing an id would write over each
+other's entry in the shared vector clock, and their changes would start reading
+as conflicts. `npm run doctor` prints the id it derived.
 
 ---
 
@@ -241,20 +272,20 @@ server converts at the boundary so nothing is ever off by a factor of sixty.
 
 ## Configuration
 
-| Variable                  | Default              | Notes                                                                                                                |
-| ------------------------- | -------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `SP_NEXTCLOUD_URL`        | _required_           | Base URL, no path. `http://` is upgraded if your server redirects.                                                   |
-| `SP_NEXTCLOUD_USER`       | _required_           | The username your files live under.                                                                                  |
-| `SP_NEXTCLOUD_PASSWORD`   | _required_           | App password strongly preferred.                                                                                     |
-| `SP_NEXTCLOUD_LOGIN_NAME` | —                    | Only if your instance logs in by email but stores files under a different username.                                  |
-| `SP_SYNC_FOLDER`          | `super-productivity` | Folder inside your Nextcloud.                                                                                        |
-| `SP_ENCRYPTION_PASSWORD`  | —                    | **Only** if you enabled encryption in Super Productivity's sync settings. Must match exactly.                        |
-| `SP_MODE`                 | `read-write`         | `read-only` hides every write tool.                                                                                  |
-| `SP_CLIENT_ID`            | derived              | This server's identity in the vector clock. Derived stably from machine + target; set it only if you need to pin it. |
-| `SP_CACHE_TTL_SECONDS`    | `20`                 | How long a read may be served from cache. Writes always refetch.                                                     |
-| `SP_LOG_LEVEL`            | `info`               | `silent` \| `error` \| `warn` \| `info` \| `debug`. Always stderr.                                                   |
-| `SP_REQUEST_TIMEOUT_MS`   | `30000`              | Per-request timeout.                                                                                                 |
-| `SP_ENV_FILE`             | `./.env`             | Where to read the env file from.                                                                                     |
+| Variable                  | Default              | Notes                                                                                                                                                        |
+| ------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `SP_NEXTCLOUD_URL`        | _required_           | Base URL, no path. `http://` is upgraded if your server redirects.                                                                                           |
+| `SP_NEXTCLOUD_USER`       | _required_           | The username your files live under.                                                                                                                          |
+| `SP_NEXTCLOUD_PASSWORD`   | _required_           | App password strongly preferred.                                                                                                                             |
+| `SP_NEXTCLOUD_LOGIN_NAME` | —                    | Only if your instance logs in by email but stores files under a different username.                                                                          |
+| `SP_SYNC_FOLDER`          | `super-productivity` | Folder inside your Nextcloud.                                                                                                                                |
+| `SP_ENCRYPTION_PASSWORD`  | —                    | **Only** if you enabled encryption in Super Productivity's sync settings. Must match exactly.                                                                |
+| `SP_MODE`                 | `read-write`         | `read-only` hides every write tool.                                                                                                                          |
+| `SP_CLIENT_ID`            | derived              | This server's identity in the vector clock. Derived stably from machine + target; set it only if you need to pin it.                                         |
+| `SP_CACHE_TTL_SECONDS`    | `20`                 | How long a read may be served from cache. Writes always refetch.                                                                                             |
+| `SP_LOG_LEVEL`            | `info`               | `silent` \| `error` \| `warn` \| `info` \| `debug`. Always stderr.                                                                                           |
+| `SP_REQUEST_TIMEOUT_MS`   | `30000`              | Per-request timeout.                                                                                                                                         |
+| `SP_ENV_FILE`             | `./.env`             | Absolute path to the env file. Set this whenever an MCP host launches the server: its working directory is not the project's, so a bare `.env` is not found. |
 
 Legacy `nextcloud_user` / `nextcloud_password` names are also accepted, so an
 existing `.env` needs no renaming.
@@ -378,15 +409,16 @@ Stated plainly, because the alternative is discovering them later:
 
 ## Troubleshooting
 
-| Symptom                                  | Likely cause                                                                                                                                                                    |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Nextcloud rejected the credentials`     | Login password with 2FA enabled — use an app password. Or a password starting with `$` that a shell ate; this server parses `.env` literally, but your process manager may not. |
-| `Remote file not found: sync-data.json`  | Wrong `SP_SYNC_FOLDER`. Check the folder name in Nextcloud's file browser.                                                                                                      |
-| `Not a Super Productivity sync file`     | Pointed at the wrong file, or encryption is on and `SP_ENCRYPTION_PASSWORD` is unset.                                                                                           |
-| `The remote sync file is plaintext but…` | `SP_ENCRYPTION_PASSWORD` is set but encryption is off in the app. Clear it.                                                                                                     |
-| `no usable ETag` in the doctor           | A proxy is stripping ETag headers. Writes will refuse rather than risk overwriting another device. Fix the proxy.                                                               |
-| Changes not visible on your phone        | Open the app and let it sync. Check `sp_sync_status` for which devices have been writing.                                                                                       |
-| `another device kept writing first`      | Something is syncing in a tight loop. Try again in a moment. Nothing was changed.                                                                                               |
+| Symptom                                                                       | Likely cause                                                                                                                                                                    |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Nextcloud rejected the credentials`                                          | Login password with 2FA enabled — use an app password. Or a password starting with `$` that a shell ate; this server parses `.env` literally, but your process manager may not. |
+| `SP_NEXTCLOUD_URL: Required` from an MCP host, though `npm run doctor` passes | The host runs the server from its own working directory, so `./.env` is not found. Set `SP_ENV_FILE` to an absolute path.                                                       |
+| `Remote file not found: sync-data.json`                                       | Wrong `SP_SYNC_FOLDER`. Check the folder name in Nextcloud's file browser.                                                                                                      |
+| `Not a Super Productivity sync file`                                          | Pointed at the wrong file, or encryption is on and `SP_ENCRYPTION_PASSWORD` is unset.                                                                                           |
+| `The remote sync file is plaintext but…`                                      | `SP_ENCRYPTION_PASSWORD` is set but encryption is off in the app. Clear it.                                                                                                     |
+| `no usable ETag` in the doctor                                                | A proxy is stripping ETag headers. Writes will refuse rather than risk overwriting another device. Fix the proxy.                                                               |
+| Changes not visible on your phone                                             | Open the app and let it sync. Check `sp_sync_status` for which devices have been writing.                                                                                       |
+| `another device kept writing first`                                           | Something is syncing in a tight loop. Try again in a moment. Nothing was changed.                                                                                               |
 
 ---
 
