@@ -8,6 +8,9 @@ import {
   scheduleTaskWithTime,
   unscheduleTask,
   updateTask,
+  removeDeadline,
+  setDeadline,
+  type DeadlineInput,
   type AddTaskInput,
   type UpdateTaskChanges,
 } from '../../domain/reducers/task.js';
@@ -87,6 +90,19 @@ export class TaskService {
 
   async setDone(taskId: string, isDone: boolean): Promise<TaskWriteResult> {
     return this.update(taskId, { isDone });
+  }
+
+  /** Sets the deadline, or removes it when given `null`. */
+  async setDeadline(
+    taskId: string,
+    deadline: DeadlineInput | null,
+  ): Promise<TaskWriteResult> {
+    const outcome = await this.workspace.mutate('set_deadline', (state, ctx) =>
+      deadline === null
+        ? removeDeadline(state, taskId, ctx)
+        : setDeadline(state, taskId, deadline, ctx),
+    );
+    return this.#describe(taskId, outcome.commit.syncVersion, outcome.attempts);
   }
 
   async remove(taskId: string): Promise<{ syncVersion: number; attempts: number }> {

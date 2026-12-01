@@ -53,6 +53,20 @@ export const getTaskShape = {
   taskId: z.string().min(1),
 };
 
+const deadlineShape = {
+  deadlineDay: isoDay
+    .optional()
+    .describe(
+      'Hard deadline as a date. Not a schedule. Mutually exclusive with deadlineAt.',
+    ),
+  deadlineAt: isoDateTime
+    .optional()
+    .describe(
+      'Hard deadline at a specific time, e.g. 2026-12-04T23:59:00-05:00. Mutually ' +
+        'exclusive with deadlineDay.',
+    ),
+};
+
 export const createTaskShape = {
   title: z.string().min(1).describe('What the task is. Required.'),
   projectId: z
@@ -77,6 +91,7 @@ export const createTaskShape = {
   remindAt: isoDateTime
     .optional()
     .describe('When to remind. Only meaningful alongside dueAt.'),
+  ...deadlineShape,
   parentId: z
     .string()
     .optional()
@@ -126,6 +141,15 @@ export const scheduleTaskShape = {
     .boolean()
     .default(false)
     .describe('Remove the schedule entirely. Ignores the other fields.'),
+};
+
+export const setDeadlineShape = {
+  taskId: z.string().min(1),
+  ...deadlineShape,
+  clear: z
+    .boolean()
+    .default(false)
+    .describe('Remove the deadline. Ignores the other fields.'),
 };
 
 export const planTasksShape = {

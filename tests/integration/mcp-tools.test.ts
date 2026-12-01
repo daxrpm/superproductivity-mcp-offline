@@ -114,6 +114,7 @@ describe('tool discovery', () => {
       'sp_recent_activity',
       'sp_remove_from_today',
       'sp_schedule_task',
+      'sp_set_deadline',
       'sp_sync_status',
       'sp_update_project',
       'sp_update_tag',
@@ -517,6 +518,73 @@ describe('failure reporting', () => {
     const result = await fixture.client.callTool({
       name: 'sp_create_task',
       arguments: { title: '' },
+    });
+    expect(isError(result)).toBe(true);
+  });
+});
+
+describe('deadlines', () => {
+  interface Written {
+    task: {
+      id: string;
+      deadline: { kind: string; at?: string; day?: string };
+      due: { kind: string };
+    };
+  }
+
+  beforeEach(async () => {
+    fixture = await connect();
+  });
+
+  const create = async (args: Record<string, unknown>) =>
+    fixture.client.callTool({
+      name: 'sp_create_task',
+      arguments: { title: 'Deber 3', ...args },
+    });
+
+  it('creates a task with a timed deadline and no schedule', async () => {
+    const { task } = parse<Written>(
+      await create({ deadlineAt: '2026-12-04T23:59:00-05:00' }),
+    );
+    expect(task.deadline).toMatchObject({
+      kind: 'time',
+      at: '2026-12-05T04:59:00.000Z',
+    });
+    expect(task.due.kind).toBe('none');
+  });
+
+  it('changes and then clears a deadline', async () => {
+    const { task } = parse<Written>(await create({}));
+    const changed = parse<Written>(
+      await fixture.client.callTool({
+        name: 'sp_set_deadline',
+        arguments: { taskId: task.id, deadlineDay: '2026-12-10' },
+      }),
+    );
+    expect(changed.task.deadline).toMatchObject({ kind: 'day', day: '2026-12-10' });
+
+    const cleared = parse<Written>(
+      await fixture.client.callTool({
+        name: 'sp_set_deadline',
+        arguments: { taskId: task.id, clear: true },
+      }),
+    );
+    expect(cleared.task.deadline.kind).toBe('none');
+  });
+
+  it('rejects both forms at once', async () => {
+    const result = await create({
+      deadlineDay: '2026-12-04',
+      deadlineAt: '2026-12-04T23:59:00-05:00',
+    });
+    expect(isError(result)).toBe(true);
+  });
+
+  it('rejects a call that says nothing about the new deadline', async () => {
+    const { task } = parse<Written>(await create({}));
+    const result = await fixture.client.callTool({
+      name: 'sp_set_deadline',
+      arguments: { taskId: task.id },
     });
     expect(isError(result)).toBe(true);
   });

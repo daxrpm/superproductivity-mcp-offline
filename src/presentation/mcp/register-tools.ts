@@ -4,7 +4,11 @@ import type { Logger } from '../../domain/ports.js';
 import type { TaskService } from '../../application/services/task-service.js';
 import type { OrganiserService } from '../../application/services/organiser-service.js';
 import type { DiagnosticsService } from '../../application/services/diagnostics-service.js';
-import type { AddTaskInput, UpdateTaskChanges } from '../../domain/reducers/task.js';
+import type {
+  AddTaskInput,
+  DeadlineInput,
+  UpdateTaskChanges,
+} from '../../domain/reducers/task.js';
 import { guarded, ok, type McpToolResult } from './tool-result.js';
 import {
   completeTaskShape,
@@ -20,6 +24,7 @@ import {
   planTasksShape,
   recentOperationsShape,
   scheduleTaskShape,
+  setDeadlineShape,
   updateProjectShape,
   updateTagShape,
   updateTaskShape,
@@ -171,6 +176,7 @@ const registerWriteTools = (server: McpServer, deps: ToolDependencies): void => 
         ...(args.dueDay === undefined ? {} : { dueDay: args.dueDay }),
         ...optional('dueWithTime', isoToEpoch(args.dueAt)),
         ...optional('remindAt', isoToEpoch(args.remindAt)),
+        ...toDeadline(args.deadlineDay, args.deadlineAt),
         ...(args.parentId === undefined ? {} : { parentId: args.parentId }),
         isAddToBacklog: args.addToBacklog,
       };
@@ -263,6 +269,29 @@ const registerWriteTools = (server: McpServer, deps: ToolDependencies): void => 
           ...(remindAt === undefined ? {} : { remindAt }),
         }),
       );
+    }),
+  );
+
+  server.registerTool(
+    'sp_set_deadline',
+    {
+      title: 'Set a task deadline',
+      description:
+        'Sets the hard deadline of a task (deadlineDay or deadlineAt), or removes it ' +
+        'with clear=true. A deadline is when the work must be finished; to say when it ' +
+        'will be worked on, use sp_schedule_task instead.',
+      inputSchema: setDeadlineShape,
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    },
+    guarded(logger, async (args) => {
+      if (args.clear) {
+        return ok(await tasks.setDeadline(args.taskId, null));
+      }
+      const deadline = toDeadline(args.deadlineDay, args.deadlineAt);
+      if (deadline === undefined) {
+        throw new ValidationError('Provide deadlineDay, deadlineAt, or clear=true.');
+      }
+      return ok(await tasks.setDeadline(args.taskId, deadline));
     }),
   );
 
@@ -427,6 +456,21 @@ const assertScheduleIsUnambiguous = (
       ['Super Productivity stores these as mutually exclusive fields.'],
     );
   }
+};
+
+/** Turns the two optional tool arguments into at most one deadline. */
+const toDeadline = (
+  deadlineDay: string | undefined,
+  deadlineAt: string | undefined,
+): DeadlineInput | undefined => {
+  if (deadlineDay !== undefined && deadlineAt !== undefined) {
+    throw new ValidationError('Pass either deadlineDay or deadlineAt, not both.');
+  }
+  if (deadlineDay !== undefined) {
+    return { deadlineDay };
+  }
+  const at = isoToEpoch(deadlineAt);
+  return at === undefined ? undefined : { deadlineWithTime: at };
 };
 
 /** Adds a key only when the value is defined, for exactOptionalPropertyTypes. */

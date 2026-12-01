@@ -29,6 +29,7 @@ export interface TaskView {
   readonly projectTitle: string;
   readonly tags: readonly { id: string; title: string }[];
   readonly due: DueView;
+  readonly deadline: DueView;
   readonly timeEstimate: DurationView | null;
   readonly timeSpent: DurationView | null;
   readonly parentId?: string;
@@ -139,6 +140,13 @@ export const describeDue = (task: Task, ctx: ProjectionContext): DueView => {
   return { kind: 'none', isToday: false, isOverdue: false };
 };
 
+/** A deadline resolves like a schedule, from its own pair of fields. */
+const describeDeadline = (task: Task, ctx: ProjectionContext): DueView =>
+  describeDue(
+    { ...task, dueDay: task.deadlineDay, dueWithTime: task.deadlineWithTime },
+    ctx,
+  );
+
 // ─── projections ─────────────────────────────────────────────────────────────
 
 export const toTaskView = (
@@ -159,6 +167,7 @@ export const toTaskView = (
     })
     .filter((tag): tag is { id: string; title: string } => tag !== null),
   due: describeDue(task, ctx),
+  deadline: describeDeadline(task, ctx),
   timeEstimate: toDuration(task.timeEstimate),
   timeSpent: toDuration(task.timeSpent),
   ...(task.parentId === undefined ? {} : { parentId: task.parentId }),
