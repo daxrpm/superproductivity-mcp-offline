@@ -82,11 +82,41 @@ export interface AddTaskInput {
   readonly parentId?: string;
   readonly isAddToBacklog?: boolean;
   readonly isAddToBottom?: boolean;
+  /** All-day deadline, `YYYY-MM-DD`. Mutually exclusive with `deadlineWithTime`. */
+  readonly deadlineDay?: string;
+  /** Timed deadline, epoch ms. Mutually exclusive with `deadlineDay`. */
+  readonly deadlineWithTime?: number;
 }
 
 export interface TaskMutationResult extends MutationResult<AppState> {
   readonly task: Task;
 }
+
+/** A deadline is either a day or a moment, never both. */
+export type DeadlineInput =
+  | { readonly deadlineDay: string; readonly deadlineWithTime?: never }
+  | { readonly deadlineWithTime: number; readonly deadlineDay?: never };
+
+const assertDeadline = (
+  deadlineDay: string | undefined,
+  deadlineWithTime: number | undefined,
+): void => {
+  if (deadlineDay !== undefined && deadlineWithTime !== undefined) {
+    throw new ValidationError(
+      'A task cannot have both deadlineDay and deadlineWithTime; they are mutually exclusive.',
+    );
+  }
+  if (deadlineWithTime !== undefined && !Number.isFinite(deadlineWithTime)) {
+    throw new ValidationError('deadlineWithTime must be a valid timestamp.');
+  }
+};
+
+const deadlineFields = (input: AddTaskInput): Partial<TaskFields> => ({
+  ...(input.deadlineDay === undefined ? {} : { deadlineDay: input.deadlineDay }),
+  ...(input.deadlineWithTime === undefined
+    ? {}
+    : { deadlineWithTime: input.deadlineWithTime }),
+});
 
 /**
  * Creates a task.
@@ -112,6 +142,8 @@ export const addTask = (
       ['Use dueWithTime for a specific time, or dueDay for an all-day date.'],
     );
   }
+
+  assertDeadline(input.deadlineDay, input.deadlineWithTime);
 
   return input.parentId === undefined
     ? addTopLevelTask(state, input, title, ctx)
@@ -157,6 +189,7 @@ const addTopLevelTask = (
       ? { dueWithTime: input.dueWithTime, hasPlannedTime: true }
       : {}),
     ...(input.remindAt !== undefined ? { remindAt: input.remindAt } : {}),
+    ...deadlineFields(input),
   };
   task.timeSpent = calcTotalTimeSpent(task.timeSpentOnDay);
 
@@ -230,6 +263,7 @@ const addSubTask = (
     projectId: parent.projectId,
     tagIds: [],
     ...(input.notes !== undefined ? { notes: input.notes } : {}),
+    ...deadlineFields(input),
     // The first subtask adopts the parent's estimate, so a task that had an
     // estimate before it was broken down does not silently lose it.
     ...(input.timeEstimate !== undefined
@@ -767,3 +801,66 @@ export const withSubTasks = (state: AppState, task: Task): TaskWithSubTasks => (
 
 /** `YYYY-MM-DD` for a timestamp, re-exported for callers building read models. */
 export { toDayString };
+
+const requireTask = (state: AppState, taskId: string): Task => {
+  const task = getTask(state, taskId);
+  if (task === undefined) {
+    throw new NotFoundError('Task', taskId);
+  }
+  return task;
+};
+
+/**
+ * Sets a hard deadline, independent of the schedule.
+ *
+ * Upstream can also plan the task into Today here, but only when the action
+ * carries `autoPlanToday`. We omit it, so neither side plans anything.
+ */
+export const setDeadline = (
+  state: AppState,
+  taskId: string,
+  deadline: DeadlineInput,
+  ctx: ReducerContext,
+): TaskMutationResult => {
+  assertDeadline(deadline.deadlineDay, deadline.deadlineWithTime);
+  requireTask(state, taskId);
+
+  const next = patchTask(state, taskId, {
+    deadlineDay: deadline.deadlineDay,
+    deadlineWithTime: deadline.deadlineWithTime,
+    deadlineRemindAt: undefined,
+  });
+  const operation = ctx.operations.create({
+    actionCode: EMITTED_ACTION_CODE.taskSetDeadline,
+    opType: OpType.Update,
+    entityType: EntityType.Task,
+    entityId: taskId,
+    actionPayload: { taskId, ...deadline },
+  });
+
+  return { state: next, operations: [operation], task: requireTask(next, taskId) };
+};
+
+/** Removes a deadline and its reminder. */
+export const removeDeadline = (
+  state: AppState,
+  taskId: string,
+  ctx: ReducerContext,
+): TaskMutationResult => {
+  requireTask(state, taskId);
+
+  const next = patchTask(state, taskId, {
+    deadlineDay: undefined,
+    deadlineWithTime: undefined,
+    deadlineRemindAt: undefined,
+  });
+  const operation = ctx.operations.create({
+    actionCode: EMITTED_ACTION_CODE.taskRemoveDeadline,
+    opType: OpType.Update,
+    entityType: EntityType.Task,
+    entityId: taskId,
+    actionPayload: { taskId },
+  });
+
+  return { state: next, operations: [operation], task: requireTask(next, taskId) };
+};

@@ -29,6 +29,10 @@ export const EMITTED_ACTION_CODE = {
   taskPlanForToday: 'HPT',
   /** `[Task Shared] removeTasksFromTodayTag` — take tasks out of Today. */
   taskRemoveFromToday: 'HRT',
+  /** `[Task Shared] setDeadline` — set a hard deadline. */
+  taskSetDeadline: 'HDL',
+  /** `[Task Shared] removeDeadline` — clear a deadline. */
+  taskRemoveDeadline: 'HXD',
   /** `[Task Shared] moveToArchive` — archive completed tasks. */
   taskMoveToArchive: 'HX',
   /** `[Project] addProject` — create a project. */
