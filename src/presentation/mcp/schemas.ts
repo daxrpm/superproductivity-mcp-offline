@@ -84,10 +84,18 @@ export const createTaskShape = {
     .min(0)
     .optional()
     .describe('Time estimate in minutes.'),
-  dueDay: isoDay.optional().describe('All-day due date. Mutually exclusive with dueAt.'),
+  dueDay: isoDay
+    .optional()
+    .describe(
+      'All-day date the task is scheduled for (not a deadline; see deadlineDay). ' +
+        'Mutually exclusive with dueAt.',
+    ),
   dueAt: isoDateTime
     .optional()
-    .describe('Due date with a specific time. Mutually exclusive with dueDay.'),
+    .describe(
+      'Time the task is scheduled for (not a deadline; see deadlineAt). Mutually ' +
+        'exclusive with dueDay.',
+    ),
   remindAt: isoDateTime
     .optional()
     .describe('When to remind. Only meaningful alongside dueAt.'),

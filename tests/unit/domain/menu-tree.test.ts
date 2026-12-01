@@ -88,3 +88,26 @@ describe('folder edits', () => {
     expect(removeFolder(tree, 'f1')).toEqual([folder('f0', 'Uni')]);
   });
 });
+
+describe('malformed trees', () => {
+  const broken = [
+    null,
+    { k: 'f', id: 'f0', name: 'Raro', children: {} },
+    folder('f1', 'EPN'),
+  ] as unknown as MenuTreeNode[];
+
+  it('still reads and writes around nodes it cannot understand', () => {
+    const { state, project } = addProject(
+      stateWith(broken),
+      { title: 'Redes', folderName: 'EPN' },
+      makeContext(),
+    );
+    expect(toProjectView(project, state).folder).toBe('EPN');
+    expect(readTree(state, 'projectTree').slice(0, 2)).toEqual(broken.slice(0, 2));
+  });
+
+  it('edits folders without touching those nodes', () => {
+    expect(renameFolder(broken, 'f1', 'Poli')[0]).toBeNull();
+    expect(removeFolder(broken, 'f1')).toEqual(broken.slice(0, 2));
+  });
+});

@@ -159,7 +159,8 @@ const registerWriteTools = (server: McpServer, deps: ToolDependencies): void => 
       title: 'Create a task',
       description:
         'Adds a task. Only a title is required; without a project it lands in the Inbox. ' +
-        'Set dueDay for an all-day date or dueAt for a specific time — never both. ' +
+        'dueDay or dueAt say when it will be worked on (never both). For when it must ' +
+        'be finished ("due Friday", "hand in by") use deadlineDay or deadlineAt. ' +
         'Pass parentId to create a subtask instead: subtasks inherit the parent project ' +
         'and cannot carry tags.',
       inputSchema: createTaskShape,
@@ -241,7 +242,8 @@ const registerWriteTools = (server: McpServer, deps: ToolDependencies): void => 
     {
       title: 'Schedule a task',
       description:
-        'Sets when a task is due: dueDay for an all-day date, dueAt for a specific time ' +
+        'Sets when a task will be worked on (for a deadline use sp_set_deadline): ' +
+        'dueDay for an all-day date, dueAt for a specific time ' +
         '(optionally with remindAt), or clear=true to remove the schedule. The two date ' +
         'forms are mutually exclusive — setting one clears the other.',
       inputSchema: scheduleTaskShape,

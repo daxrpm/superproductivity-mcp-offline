@@ -36,13 +36,27 @@ export const writeTree = (
   menuTree: { ...asRecord(state['menuTree']), [key]: tree },
 });
 
+/*
+ * Trees come from a synced file other clients write, and are only partly
+ * validated upstream. Walkers skip what they cannot understand and never drop it.
+ */
+const isNode = (value: unknown): value is MenuTreeNode =>
+  typeof value === 'object' && value !== null;
+
+const isFolder = (value: unknown): value is MenuTreeNode =>
+  isNode(value) && value.k === FOLDER;
+
+const childrenOf = (folder: MenuTreeNode): readonly MenuTreeNode[] =>
+  Array.isArray(folder.children) ? (folder.children as MenuTreeNode[]) : [];
+
 const findFolders = (tree: readonly MenuTreeNode[], name: string): MenuTreeNode[] =>
   tree.flatMap((node) => {
-    if (node.k !== FOLDER) {
+    if (!isFolder(node)) {
       return [];
     }
-    const matches = node.name?.trim().toLowerCase() === name;
-    return [...(matches ? [node] : []), ...findFolders(node.children ?? [], name)];
+    const matches =
+      typeof node.name === 'string' && node.name.trim().toLowerCase() === name;
+    return [...(matches ? [node] : []), ...findFolders(childrenOf(node), name)];
   });
 
 /** The single folder with this name, ignoring case. */
@@ -68,13 +82,15 @@ const mapFolder = (
   change: (folder: MenuTreeNode) => MenuTreeNode,
 ): MenuTreeNode[] =>
   tree.map((node) => {
-    if (node.k !== FOLDER) {
+    if (!isFolder(node)) {
       return node;
     }
     if (node.id === folderId) {
       return change(node);
     }
-    return { ...node, children: mapFolder(node.children ?? [], folderId, change) };
+    return Array.isArray(node.children)
+      ? { ...node, children: mapFolder(childrenOf(node), folderId, change) }
+      : node;
   });
 
 export const appendToFolder = (
@@ -84,7 +100,7 @@ export const appendToFolder = (
 ): MenuTreeNode[] =>
   mapFolder(tree, folderId, (folder) => ({
     ...folder,
-    children: [...(folder.children ?? []), child],
+    children: [...childrenOf(folder), child],
   }));
 
 export const renameFolder = (
@@ -98,10 +114,10 @@ export const removeFolder = (
   folderId: string,
 ): MenuTreeNode[] =>
   tree
-    .filter((node) => !(node.k === FOLDER && node.id === folderId))
+    .filter((node) => !(isFolder(node) && node.id === folderId))
     .map((node) =>
-      node.k === FOLDER
-        ? { ...node, children: removeFolder(node.children ?? [], folderId) }
+      isFolder(node) && Array.isArray(node.children)
+        ? { ...node, children: removeFolder(childrenOf(node), folderId) }
         : node,
     );
 
@@ -112,8 +128,11 @@ export const parentFolderName = (
   parent?: string,
 ): string | undefined => {
   for (const node of tree) {
+    if (!isNode(node)) {
+      continue;
+    }
     if (node.k === FOLDER) {
-      const found = parentFolderName(node.children ?? [], itemId, node.name);
+      const found = parentFolderName(childrenOf(node), itemId, node.name);
       if (found !== undefined) {
         return found;
       }
