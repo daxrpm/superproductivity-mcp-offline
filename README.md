@@ -238,16 +238,17 @@ as conflicts. `npm run doctor` prints the id it derived.
 
 ### Writing
 
-| Tool                                         | Notes                                                                                     |
-| -------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `sp_create_task`                             | Title is the only requirement. Pass `parentId` to create a subtask.                       |
-| `sp_update_task`                             | Patches only the fields you send, so concurrent edits survive.                            |
-| `sp_complete_task`                           | Complete, or reopen with `isDone: false`.                                                 |
-| `sp_delete_task`                             | Deletes the task and its subtasks. Marked **destructive** so your host can confirm first. |
-| `sp_schedule_task`                           | `dueDay` for all-day, `dueAt` for a specific time, `clear: true` to unschedule.           |
-| `sp_plan_for_today` / `sp_remove_from_today` | The right tools for "do this today".                                                      |
-| `sp_create_project` / `sp_update_project`    | Create, rename, archive, toggle backlog.                                                  |
-| `sp_create_tag` / `sp_update_tag`            | Duplicate names are refused.                                                              |
+| Tool                                         | Notes                                                                                                                  |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `sp_create_task`                             | Title is the only requirement. Pass `parentId` to create a subtask, `deadlineDay` or `deadlineAt` for a hard deadline. |
+| `sp_update_task`                             | Patches only the fields you send, so concurrent edits survive.                                                         |
+| `sp_complete_task`                           | Complete, or reopen with `isDone: false`.                                                                              |
+| `sp_delete_task`                             | Deletes the task and its subtasks. Marked **destructive** so your host can confirm first.                              |
+| `sp_schedule_task`                           | `dueDay` for all-day, `dueAt` for a specific time, `clear: true` to unschedule.                                        |
+| `sp_set_deadline`                            | `deadlineDay` or `deadlineAt`, `clear: true` to remove. Separate from the schedule.                                    |
+| `sp_plan_for_today` / `sp_remove_from_today` | The right tools for "do this today".                                                                                   |
+| `sp_create_project` / `sp_update_project`    | Create (optionally inside an existing `folder`), rename, archive, toggle backlog.                                      |
+| `sp_create_tag` / `sp_update_tag`            | Duplicate names are refused.                                                                                           |
 
 ### Diagnostics
 
