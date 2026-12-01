@@ -9,7 +9,7 @@ import type { EnvSource } from './config.js';
  * substitution.
  *
  * That is the whole point. Nextcloud app passwords routinely contain `$`, and
- * `source .env` in a shell expands `$Fake…` to the empty string — producing
+ * `source .env` in a shell expands `$Abc1…` to the empty string — producing
  * an authentication failure that looks exactly like a wrong password and sends
  * people hunting in the wrong place. Reading the file ourselves removes that
  * class of confusion entirely.

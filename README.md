@@ -139,7 +139,7 @@ npm run build
 
 > **Point at your `.env` with an absolute path.** An MCP host launches the
 > server from _its own_ working directory, not the project's, so a bare `.env`
-> is not found and startup fails with `SP_NEXTCLOUD_URL: Required`. Either set
+> is not found and startup fails with `SP_NEXTCLOUD_URL: Invalid input`. Either set
 > `SP_ENV_FILE`, or put the credentials in the host config directly. Both work;
 > pick where you want the secret to live.
 
@@ -292,7 +292,7 @@ Legacy `nextcloud_user` / `nextcloud_password` names are also accepted, so an
 existing `.env` needs no renaming.
 
 > **Why the `.env` file is parsed rather than sourced:** app passwords routinely
-> begin with `$`, and `source .env` in a shell expands `$Fake…` to the empty
+> begin with `$`, and `source .env` in a shell expands `$Abc1…` to the empty
 > string. The resulting failure looks exactly like a wrong password. This server
 > reads the file literally and sidesteps the whole class of confusion.
 
@@ -410,16 +410,16 @@ Stated plainly, because the alternative is discovering them later:
 
 ## Troubleshooting
 
-| Symptom                                                                       | Likely cause                                                                                                                                                                    |
-| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Nextcloud rejected the credentials`                                          | Login password with 2FA enabled — use an app password. Or a password starting with `$` that a shell ate; this server parses `.env` literally, but your process manager may not. |
-| `SP_NEXTCLOUD_URL: Required` from an MCP host, though `npm run doctor` passes | The host runs the server from its own working directory, so `./.env` is not found. Set `SP_ENV_FILE` to an absolute path.                                                       |
-| `Remote file not found: sync-data.json`                                       | Wrong `SP_SYNC_FOLDER`. Check the folder name in Nextcloud's file browser.                                                                                                      |
-| `Not a Super Productivity sync file`                                          | Pointed at the wrong file, or encryption is on and `SP_ENCRYPTION_PASSWORD` is unset.                                                                                           |
-| `The remote sync file is plaintext but…`                                      | `SP_ENCRYPTION_PASSWORD` is set but encryption is off in the app. Clear it.                                                                                                     |
-| `no usable ETag` in the doctor                                                | A proxy is stripping ETag headers. Writes will refuse rather than risk overwriting another device. Fix the proxy.                                                               |
-| Changes not visible on your phone                                             | Open the app and let it sync. Check `sp_sync_status` for which devices have been writing.                                                                                       |
-| `another device kept writing first`                                           | Something is syncing in a tight loop. Try again in a moment. Nothing was changed.                                                                                               |
+| Symptom                                                                            | Likely cause                                                                                                                                                                    |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Nextcloud rejected the credentials`                                               | Login password with 2FA enabled — use an app password. Or a password starting with `$` that a shell ate; this server parses `.env` literally, but your process manager may not. |
+| `SP_NEXTCLOUD_URL: Invalid input` from an MCP host, though `npm run doctor` passes | The host runs the server from its own working directory, so `./.env` is not found. Set `SP_ENV_FILE` to an absolute path.                                                       |
+| `Remote file not found: sync-data.json`                                            | Wrong `SP_SYNC_FOLDER`. Check the folder name in Nextcloud's file browser.                                                                                                      |
+| `Not a Super Productivity sync file`                                               | Pointed at the wrong file, or encryption is on and `SP_ENCRYPTION_PASSWORD` is unset.                                                                                           |
+| `The remote sync file is plaintext but…`                                           | `SP_ENCRYPTION_PASSWORD` is set but encryption is off in the app. Clear it.                                                                                                     |
+| `no usable ETag` in the doctor                                                     | A proxy is stripping ETag headers. Writes will refuse rather than risk overwriting another device. Fix the proxy.                                                               |
+| Changes not visible on your phone                                                  | Open the app and let it sync. Check `sp_sync_status` for which devices have been writing.                                                                                       |
+| `another device kept writing first`                                                | Something is syncing in a tight loop. Try again in a moment. Nothing was changed.                                                                                               |
 
 ---
 
