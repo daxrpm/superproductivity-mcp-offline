@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addTask, updateTask } from '../../src/domain/reducers/task.js';
+import { addProject } from '../../src/domain/reducers/project.js';
 import {
   SYNC_FILE_LIMITS,
   SYNC_FILE_NAMES,
@@ -21,7 +22,7 @@ import {
   seedSingleFile,
   seedSplitFiles,
 } from '../support/workspace-harness.js';
-import { FIXED_NOW } from '../support/fakes.js';
+import { FIXED_NOW, makeState } from '../support/fakes.js';
 
 /**
  * The whole sync stack over an in-memory store: real codec, real layout
@@ -660,5 +661,40 @@ describe('updates against real fixture data', () => {
     const op = envelope.recentOps.at(-1);
     expect(op?.a).toBe('HU');
     expect(op?.d).toBe(target);
+  });
+});
+
+describe('folders in the split layout', () => {
+  it('builds on a folder created since the last compaction', async () => {
+    const epn = { k: 'f', id: 'f1', name: 'EPN', children: [] };
+    const harness = createHarness(() => undefined);
+    await seedSplitFiles(harness.store, makeState(), {
+      // Newer than the snapshot, so these operations are still pending.
+      opsSyncVersion: 11,
+      pendingOps: [
+        {
+          id: 'remote-op-1',
+          a: 'MP',
+          o: 'UPD',
+          e: 'MENU_TREE',
+          d: 'projectTree',
+          c: 'OTHER_DEVICE',
+          v: { OTHER_DEVICE: 6 },
+          t: FIXED_NOW - 60_000,
+          s: 4,
+          sv: 11,
+          p: { actionPayload: { tree: [epn] }, entityChanges: [] },
+        },
+      ],
+    });
+
+    const outcome = await harness.workspace.mutate('create_project', (state, ctx) =>
+      addProject(state, { title: 'Redes', folderName: 'EPN' }, ctx),
+    );
+
+    const menuOp = outcome.result.operations[1];
+    expect(menuOp?.p.actionPayload).toMatchObject({
+      tree: [{ id: 'f1', children: [{ id: outcome.result.project.id }] }],
+    });
   });
 });

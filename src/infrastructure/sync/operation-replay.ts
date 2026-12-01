@@ -13,10 +13,19 @@ import {
   removeTaskFromTodayOrder,
   removeTasksFromAllProjects,
   removeTasksFromAllTags,
+  toDayString,
   updateProject,
   updateTags,
   updateTask,
 } from '../../domain/reducers/shared.js';
+import {
+  readTree,
+  removeFolder,
+  renameFolder,
+  writeTree,
+  type MenuTreeKey,
+  type MenuTreeNode,
+} from '../../domain/reducers/menu-tree.js';
 
 /**
  * Replays an operation log onto a state snapshot.
@@ -66,7 +75,6 @@ const IRRELEVANT_ENTITY_TYPES = new Set([
   'METRIC',
   'SIMPLE_COUNTER',
   'ISSUE_PROVIDER',
-  'MENU_TREE',
   'SECTION',
   'TASK_REPEAT_CFG',
   'NOTE',
@@ -180,6 +188,18 @@ const applyOperation = (
       return applyTagUpdate(state, payload);
     case 'GD':
       return applyTagDelete(state, payload, op);
+    case 'HDL':
+      return applyDeadlineSet(state, payload);
+    case 'HXD':
+      return applyDeadlineRemove(state, payload);
+    case 'MP':
+      return applyTreeReplace(state, 'projectTree', payload);
+    case 'MG':
+      return applyTreeReplace(state, 'tagTree', payload);
+    case 'MU':
+      return applyFolderRename(state, payload);
+    case 'MD':
+      return applyFolderDelete(state, payload);
     default:
       return null;
   }
@@ -549,4 +569,88 @@ const applyTagDelete = (
       updateTask(acc, task.id, { tagIds: task.tagIds.filter((tagId) => tagId !== id) }),
     next,
   );
+};
+
+const applyDeadlineSet = (
+  state: AppState,
+  payload: Record<string, unknown>,
+): AppState | null => {
+  const { taskId, deadlineDay, deadlineWithTime, deadlineRemindAt, autoPlanToday } =
+    payload;
+  const day = typeof deadlineDay === 'string' ? deadlineDay : undefined;
+  const at = typeof deadlineWithTime === 'number' ? deadlineWithTime : undefined;
+  if (typeof taskId !== 'string' || (day === undefined && at === undefined)) {
+    return null;
+  }
+  if (getTask(state, taskId) === undefined) {
+    return state;
+  }
+  // Upstream would also move the task into Today; we report rather than guess.
+  const targetDay = at === undefined ? day : toDayString(at);
+  if (targetDay === autoPlanToday) {
+    return null;
+  }
+  return updateTask(state, taskId, {
+    deadlineDay: at === undefined ? day : undefined,
+    deadlineWithTime: day === undefined ? at : undefined,
+    deadlineRemindAt: typeof deadlineRemindAt === 'number' ? deadlineRemindAt : undefined,
+  });
+};
+
+const applyDeadlineRemove = (
+  state: AppState,
+  payload: Record<string, unknown>,
+): AppState | null => {
+  const taskId = payload['taskId'];
+  if (typeof taskId !== 'string') {
+    return null;
+  }
+  if (getTask(state, taskId) === undefined) {
+    return state;
+  }
+  return updateTask(state, taskId, {
+    deadlineDay: undefined,
+    deadlineWithTime: undefined,
+    deadlineRemindAt: undefined,
+  });
+};
+
+const applyTreeReplace = (
+  state: AppState,
+  key: MenuTreeKey,
+  payload: Record<string, unknown>,
+): AppState | null => {
+  const tree = payload['tree'];
+  return Array.isArray(tree) ? writeTree(state, key, tree as MenuTreeNode[]) : null;
+};
+
+const treeKeyOf = (treeType: unknown): MenuTreeKey | undefined => {
+  if (treeType === 'p') {
+    return 'projectTree';
+  }
+  return treeType === 't' ? 'tagTree' : undefined;
+};
+
+const applyFolderRename = (
+  state: AppState,
+  payload: Record<string, unknown>,
+): AppState | null => {
+  const { folderId, name } = payload;
+  const key = treeKeyOf(payload['treeType']);
+  if (key === undefined || typeof folderId !== 'string' || typeof name !== 'string') {
+    return null;
+  }
+  return writeTree(state, key, renameFolder(readTree(state, key), folderId, name));
+};
+
+const applyFolderDelete = (
+  state: AppState,
+  payload: Record<string, unknown>,
+): AppState | null => {
+  const folderId = payload['folderId'];
+  const key = treeKeyOf(payload['treeType']);
+  if (key === undefined || typeof folderId !== 'string') {
+    return null;
+  }
+  return writeTree(state, key, removeFolder(readTree(state, key), folderId));
 };

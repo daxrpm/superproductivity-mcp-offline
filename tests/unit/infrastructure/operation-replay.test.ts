@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { replayOperations } from '../../../src/infrastructure/sync/operation-replay.js';
+import { readTree } from '../../../src/domain/reducers/menu-tree.js';
 import type { CompactOperation } from '../../../src/domain/sync/operation.js';
 import {
   FIXED_NOW,
@@ -447,5 +448,95 @@ describe('classification', () => {
     const result = replayOperations(base, [], FIXED_TODAY);
     expect(result.state).toBe(base);
     expect(result.appliedCount).toBe(0);
+  });
+});
+
+describe('deadlines', () => {
+  const base = () =>
+    makeState({ tasks: [makeTask({ id: 't1', deadlineDay: '2026-01-01' })] });
+
+  it('applies a timed deadline and drops the all-day one', () => {
+    const { state } = replayOperations(
+      base(),
+      [op({ a: 'HDL', p: payload({ taskId: 't1', deadlineWithTime: FIXED_NOW }) })],
+      FIXED_TODAY,
+    );
+    expect(state.task.entities['t1']?.deadlineWithTime).toBe(FIXED_NOW);
+    expect(state.task.entities['t1']?.deadlineDay).toBeUndefined();
+  });
+
+  it('removes a deadline', () => {
+    const { state } = replayOperations(
+      base(),
+      [op({ a: 'HXD', p: payload({ taskId: 't1' }) })],
+      FIXED_TODAY,
+    );
+    expect(state.task.entities['t1']?.deadlineDay).toBeUndefined();
+  });
+
+  it('reports a deadline that upstream would also plan into Today', () => {
+    const result = replayOperations(
+      base(),
+      [
+        op({
+          a: 'HDL',
+          p: payload({
+            taskId: 't1',
+            deadlineDay: FIXED_TODAY,
+            autoPlanToday: FIXED_TODAY,
+          }),
+        }),
+      ],
+      FIXED_TODAY,
+    );
+    expect(result.unhandledActionCodes).toEqual(['HDL']);
+  });
+});
+
+describe('menu tree', () => {
+  const epn = { k: 'f', id: 'f1', name: 'EPN', children: [] };
+  const treeOp = (a: string, actionPayload: Record<string, unknown>) =>
+    op({ a, e: 'MENU_TREE', p: payload(actionPayload) });
+
+  it('replaces, renames and deletes folders', () => {
+    const replaced = replayOperations(
+      makeState(),
+      [treeOp('MP', { tree: [epn] })],
+      FIXED_TODAY,
+    );
+    expect(readTree(replaced.state, 'projectTree')).toEqual([epn]);
+
+    const renamed = replayOperations(
+      replaced.state,
+      [treeOp('MU', { folderId: 'f1', name: 'Poli', treeType: 'p' })],
+      FIXED_TODAY,
+    );
+    expect(readTree(renamed.state, 'projectTree')[0]?.name).toBe('Poli');
+
+    const deleted = replayOperations(
+      renamed.state,
+      [treeOp('MD', { folderId: 'f1', treeType: 'p' })],
+      FIXED_TODAY,
+    );
+    expect(readTree(deleted.state, 'projectTree')).toEqual([]);
+  });
+
+  it('keeps the tag tree separate', () => {
+    const { state } = replayOperations(
+      makeState(),
+      [treeOp('MG', { tree: [epn] })],
+      FIXED_TODAY,
+    );
+    expect(readTree(state, 'tagTree')).toEqual([epn]);
+    expect(readTree(state, 'projectTree')).toEqual([]);
+  });
+
+  it('reports a malformed tree operation', () => {
+    const result = replayOperations(
+      makeState(),
+      [treeOp('MP', {}), treeOp('MD', { folderId: 'f1', treeType: 'x' })],
+      FIXED_TODAY,
+    );
+    expect(result.unhandledActionCodes).toEqual(['MD', 'MP']);
   });
 });
