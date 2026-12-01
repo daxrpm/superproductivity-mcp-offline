@@ -36,7 +36,7 @@ describe('ok', () => {
 });
 
 describe('toFailure', () => {
-  it.each([
+  it.each<[Error, string, boolean]>([
     [new ValidationError('bad input'), 'VALIDATION_ERROR', false],
     [new NotFoundError('Task', 't1'), 'NOT_FOUND', false],
     [new ReadOnlyModeError('create_task'), 'READ_ONLY_MODE', false],

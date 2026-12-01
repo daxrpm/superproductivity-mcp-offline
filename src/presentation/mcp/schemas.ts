@@ -17,8 +17,7 @@ const isoDay = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'must be an ISO date like 2026-08-24');
 
-const isoDateTime = z
-  .string()
+const isoDateTime = z.iso
   .datetime({ offset: true })
   .describe('ISO 8601 timestamp with a timezone offset, e.g. 2026-08-24T09:30:00-05:00');
 

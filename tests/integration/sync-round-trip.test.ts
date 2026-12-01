@@ -440,14 +440,12 @@ describe('split layout', () => {
 
   it('detects the split layout and reads through the snapshot pointer', async () => {
     const state = await baseState();
-    const { workspace } = createHarness(() => undefined);
     const harness = createHarness(() => undefined);
     await seedSplitFiles(harness.store, state);
 
     const view = await harness.workspace.read();
     expect(view.snapshot.layout).toBe(SyncLayout.Split);
     expect(view.snapshot.state.task.ids).toEqual(state.task.ids);
-    void workspace;
   });
 
   it('replays operations the snapshot has not absorbed yet', async () => {

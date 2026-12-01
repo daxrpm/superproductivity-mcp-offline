@@ -31,7 +31,7 @@ const trimmedString = z.string().trim().min(1);
 const configSchema = z.object({
   serverUrl: trimmedString
     .refine((value) => /^https?:\/\//i.test(value), {
-      message: 'must start with http:// or https://',
+      error: 'must start with http:// or https://',
     })
     .transform((value) => value.replace(/\/+$/, '')),
   userName: trimmedString,
