@@ -338,6 +338,7 @@ const registerWriteTools = (server: McpServer, deps: ToolDependencies): void => 
           title: args.title,
           ...(args.color === undefined ? {} : { color: args.color }),
           isEnableBacklog: args.enableBacklog,
+          ...(args.folder === undefined ? {} : { folderName: args.folder }),
         }),
       ),
     ),

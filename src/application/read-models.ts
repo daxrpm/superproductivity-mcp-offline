@@ -1,3 +1,4 @@
+import { parentFolderName, readTree } from '../domain/reducers/menu-tree.js';
 import { listEntities } from '../domain/model/entity-state.js';
 import {
   type AppState,
@@ -67,6 +68,8 @@ export interface ProjectView {
   readonly taskCount: number;
   readonly openTaskCount: number;
   readonly backlogCount: number;
+  /** Sidebar folder directly holding the project. */
+  readonly folder?: string;
 }
 
 export interface TagView {
@@ -179,17 +182,21 @@ export const toTaskView = (
   ...(task.doneOn === undefined ? {} : { completedAt: toIsoString(task.doneOn) }),
 });
 
-export const toProjectView = (project: Project, state: AppState): ProjectView => ({
-  id: project.id,
-  title: project.title,
-  isArchived: project.isArchived,
-  hasBacklog: project.isEnableBacklog,
-  taskCount: project.taskIds.length,
-  openTaskCount: project.taskIds.filter(
-    (taskId) => getTask(state, taskId)?.isDone === false,
-  ).length,
-  backlogCount: project.backlogTaskIds.length,
-});
+export const toProjectView = (project: Project, state: AppState): ProjectView => {
+  const folder = parentFolderName(readTree(state, 'projectTree'), project.id);
+  return {
+    id: project.id,
+    title: project.title,
+    isArchived: project.isArchived,
+    hasBacklog: project.isEnableBacklog,
+    taskCount: project.taskIds.length,
+    openTaskCount: project.taskIds.filter(
+      (taskId) => getTask(state, taskId)?.isDone === false,
+    ).length,
+    backlogCount: project.backlogTaskIds.length,
+    ...(folder === undefined ? {} : { folder }),
+  };
+};
 
 export const toTagView = (tag: Tag): TagView => ({
   id: tag.id,

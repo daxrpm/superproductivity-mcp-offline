@@ -6,6 +6,7 @@ import { EntityType, type MutationResult, OpType } from '../sync/operation.js';
 import type { ReducerContext } from './context.js';
 import { getProject, updateProject as patchProject } from './shared.js';
 import { defaultAdvancedConfig, defaultTheme } from './defaults.js';
+import { appendToFolder, readTree, requireFolder, writeTree } from './menu-tree.js';
 
 export interface AddProjectInput {
   readonly title: string;
@@ -13,6 +14,8 @@ export interface AddProjectInput {
   readonly color?: string;
   readonly icon?: string;
   readonly isEnableBacklog?: boolean;
+  /** Existing sidebar folder to put the project in. */
+  readonly folderName?: string;
 }
 
 export interface ProjectMutationResult extends MutationResult<AppState> {
@@ -57,18 +60,13 @@ export const addProject = (
   };
 
   const next: AppState = { ...state, project: addOne(state.project, id, project) };
-  const menuTree = readProjectTree(next);
-  const nextTree = [...menuTree, { k: 'p', id, projectId: id }];
-
-  const withMenu: AppState = {
-    ...next,
-    menuTree: {
-      ...(typeof next['menuTree'] === 'object' && next['menuTree'] !== null
-        ? next['menuTree']
-        : {}),
-      projectTree: nextTree,
-    },
-  };
+  const tree = readTree(next, 'projectTree');
+  const node = { k: 'p', id, projectId: id };
+  const nextTree =
+    input.folderName === undefined
+      ? [...tree, node]
+      : appendToFolder(tree, requireFolder(tree, input.folderName).id, node);
+  const withMenu = writeTree(next, 'projectTree', nextTree);
 
   const createOp = ctx.operations.create({
     actionCode: EMITTED_ACTION_CODE.projectAdd,
@@ -145,23 +143,4 @@ export const updateProject = (
     throw new NotFoundError('Project', projectId);
   }
   return { state: next, operations: [operation], project: updated };
-};
-
-/**
- * Reads the sidebar's project tree, tolerating its absence.
- *
- * Real sync files contain projects that are not in the tree at all, so the tree
- * is treated as ordering hints rather than as the authoritative project list.
- */
-const readProjectTree = (
-  state: AppState,
-): { k: string; id: string; projectId: string }[] => {
-  const menuTree = state['menuTree'];
-  if (typeof menuTree !== 'object' || menuTree === null) {
-    return [];
-  }
-  const tree = (menuTree as Record<string, unknown>)['projectTree'];
-  return Array.isArray(tree)
-    ? (tree as { k: string; id: string; projectId: string }[])
-    : [];
 };

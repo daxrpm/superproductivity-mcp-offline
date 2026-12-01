@@ -170,6 +170,13 @@ export const createProjectShape = {
     .boolean()
     .default(false)
     .describe('Give the project a separate backlog list.'),
+  folder: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      'Name of an existing sidebar folder for the new project. Folders are not created.',
+    ),
 };
 
 export const updateProjectShape = {

@@ -589,3 +589,22 @@ describe('deadlines', () => {
     expect(isError(result)).toBe(true);
   });
 });
+
+describe('project folders', () => {
+  beforeEach(async () => {
+    fixture = await connect();
+  });
+
+  it('reports a missing folder instead of creating the project', async () => {
+    const result = await fixture.client.callTool({
+      name: 'sp_create_project',
+      arguments: { title: 'Redes', folder: 'No existe' },
+    });
+    expect(isError(result)).toBe(true);
+
+    const projects = parse<{ title: string }[]>(
+      await fixture.client.callTool({ name: 'sp_list_projects', arguments: {} }),
+    );
+    expect(projects.map((project) => project.title)).not.toContain('Redes');
+  });
+});
